@@ -1,0 +1,40 @@
+---
+description: Prefer server actions over API routes for better SSR and DX
+globs: app/**/*.tsx app/**/*.ts lib/**/*.ts
+alwaysApply: false
+---
+
+# Prefer Server Actions Over API Routes
+
+Use **server actions** instead of API routes for app features. Reserve API routes for external contracts (e.g. better-auth, webhooks, third-party callbacks).
+
+## Why
+
+- Better SSR: data and mutations stay on the server; no client fetch round-trips for same-origin mutations.
+- Simpler: no route handlers, no manual request/response; actions are plain async functions.
+- Type-safe: arguments and return values are typed end-to-end.
+
+## Rule
+
+- **Use server actions** for: profile updates, admin mutations, any form submit or mutation that is triggered by the app UI.
+- **Keep API routes only** for: auth (e.g. `app/api/auth/[...all]` for better-auth), webhooks, or public/external APIs that must be HTTP endpoints.
+
+## Examples
+
+```ts
+// ✅ GOOD: server action (e.g. in app/actions/profile.ts)
+"use server";
+export async function updateProfile(updates: { displayName?: string; bio?: string }) {
+  const session = await getSessionWithProfileAndRoles();
+  if (!session) throw new Error("Unauthorized");
+  await requirePermission(session, PERMISSIONS.PROFILE_WRITE);
+  // ... update DB, return result
+}
+```
+
+```ts
+// ❌ BAD: client fetch to app API route for app-only mutation
+const res = await fetch("/api/profile", { method: "PATCH", body: JSON.stringify(updates) });
+```
+
+For **reading** data: prefer server components that call server-side functions (or actions that return data) and pass props; avoid client `fetch("/api/...")` for the same app.
